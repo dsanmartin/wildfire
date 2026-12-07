@@ -33,11 +33,15 @@
 # 2 m, 0.33 m at 5 m, 0.5 m above 9.5 m); filter width and mixing time follow the local cell height.
 # Both grid-comparison runs (f19_3d_sz, f19_3d_ux) use [fuel] fill = exact, so that both hold the 0.49 m bed
 # (with fill = nodes the uniform grid holds 0.4375 m and the stretched one 0.475 m).
+# The sz, ux and h05 runs simulate 180 s, the T_END of the FDS case, so their wall-clock times compare directly with
+# FDS. A run finished at 140 s (earlier version of this script) is extended with its restart checkpoint:
+#   python src/main.py data/input/3D/f19/f19_3d_sz.ini -n f19_3d_sz --device cuda --dtype float32 --restart
+# (same dt_max: 180 s / 36000 = 140 s / 28000 = 5 ms); its wall-clock time is then the sum of both parts.
 # 0.5 m horizontal cells (f19_3d_h05): the stretched case with dx = dy = 0.5 m, the horizontal resolution of the
 # FDS run (0.5 m cubes), for a comparison at equal horizontal resolution and as a horizontal grid test. Same
 # domain and sponge zone as the 1.25 m runs, so only the horizontal resolution changes: 640 x 720 x 57 = 26.3 M
 # cells, about 16 GiB of GPU memory in float32 (20.5 M cells took 12.6 GiB with CUDA graphs). Full fields every
-# 40 s (about 1.5 GB each), restart checkpoints every 10 s. About 1 s per step on the RTX 4090: 8-13 h for 140 s. The filter width is grid-based, so it
+# 40 s (about 1.5 GB each), restart checkpoints every 10 s. About 1 s per step on the RTX 4090: 10-17 h for 180 s. The filter width is grid-based, so it
 # shrinks with the cells ((0.5 x 0.5 x dz)^(1/3) = 0.32 m at the ground instead of 0.59 m), as in FDS.
 # Compare with: python src/firefront.py data/output/f19_3d_sponge data/output/f19_3d --obs data/input/f19_front_fds.csv
 set -e
@@ -107,10 +111,10 @@ write_ini f19_3d_sponge 140 28000 200 20          # dt_max 5 ms, output every 1 
 SZ="z_ratio = 1.04
 z_dz_max = 0.5"
 write_ini f19_3d_sz_smoke 3 600 100 0 57 "$SZ" "fill = exact"
-write_ini f19_3d_sz 140 28000 200 20 57 "$SZ" "fill = exact"
-write_ini f19_3d_ux 140 28000 200 20 161 "" "fill = exact"
+write_ini f19_3d_sz 180 36000 200 20 57 "$SZ" "fill = exact"     # 180 s as the FDS case (T_END); dt_max 5 ms
+write_ini f19_3d_ux 180 36000 200 20 161 "" "fill = exact"
 write_ini f19_3d_h05_smoke 3 600 100 0 57 "$SZ" "fill = exact"
-write_ini f19_3d_h05 140 28000 200 40 57 "$SZ" "fill = exact"
+write_ini f19_3d_h05 180 36000 200 40 57 "$SZ" "fill = exact"
 for name in f19_3d_h05_smoke f19_3d_h05; do    # 0.5 m horizontal cells, same domain (see above)
     sed -i.bak -e 's/^Nx = .*/Nx = 641/; s/^Ny = .*/Ny = 721/' \
         -e 's/^full_interval = \(.*\)/full_interval = \1\ncheckpoint_every = 10/' "$dir/$name.ini" && rm -f "$dir/$name.ini.bak"

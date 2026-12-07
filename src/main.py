@@ -299,7 +299,9 @@ def run(cfg, verbose=True, restart=False):
                     write_checkpoint(cfg, model, y, p, rec, energy, mass,
                                      dict(t_now=t_now, n=n, next_out=next_out, next_full=next_full, dt_max=dt_max))
     elapsed = time.perf_counter() - start
-    say(f"\nSolver time: {timedelta(seconds=round(elapsed))} ({elapsed / max(n, 1) * 1e3:.2f} ms per step, {n} steps)\n")
+    # Steps of this process (after a restart n also counts the steps before it, which this process did not take)
+    say(f"\nSolver time: {timedelta(seconds=round(elapsed))} ({elapsed / max(n_here, 1) * 1e3:.2f} ms per step, "
+        f"{n_here} steps" + (f"; {n} steps since t = {t[0]:g} s" if n != n_here else "") + ")\n")
     if cfg.checkpoint_every >= 0:                                 # restart point at the end of the run
         write_checkpoint(cfg, model, y, p, rec, energy, mass,
                          dict(t_now=t_now, n=n, next_out=next_out, next_full=next_full, dt_max=dt_max))
