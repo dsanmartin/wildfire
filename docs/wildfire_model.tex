@@ -1239,7 +1239,9 @@ Policy for changing a default:
         (Section~\ref{sec:validation}). Open: the flanks do not spread sideways in either case (the burnt
         area stays at the ignition line); the head is too pointed while the F19 line is lit; only the
         vertical grid has been varied (uniform and stretched give the same F19 fire), not the horizontal
-        spacing.
+        spacing. \textbf{To revise:} the F19 measurements used here (80, 120, 200~m at 56, 86, 138~s) are the
+        FDS-suite values read from a figure; the original CSIRO record gives 71, 110, 191.5~m at 56, 86,
+        121~s (next steps, item~3), so the ``within 5~m'' statement and the RMSE of 3.6~m must be recomputed.
   \item \textbf{Periodic horizontal boundaries.} There are no open boundaries. With the plane-mean
         forcing and a fire large compared with the domain, the forcing over-drives the wind: in the first 3D
         run the near-ground inflow rose 20--25\% above the profile while the head grew, fire-disturbed air
@@ -1286,6 +1288,19 @@ Policy for changing a default:
         so the walls stay about 400~K colder than in FDS and heat their neighbors less. Options: a finer
         horizontal grid near the houses, a shorter mixing time for the structure fuel, or releasing it in a
         thinner layer along the wall; first, the energy balance of a burning wall.
+  \item \textbf{Revise the F19 validation against the CSIRO record.} The measured head positions in
+        Section~\ref{sec:validation} (80, 120 and 200~m at 56, 86 and 138~s) come from the FDS validation suite
+        (\code{validation/csiro/F19\_front\_fds\_suite.csv}), which read them from a figure. The original CSIRO
+        isochron map and photographs (\code{validation/csiro/annaburroo\_1986/}; Gould, Cruz \& Sullivan 2023,
+        doi:10.25919/ycd3-w209) time the fronts at 12:56:56, 12:57:26 and 12:58:01, i.e.\ 56, 86 and 121~s after
+        ignition, with the head 71, 110 and 191.5~m downwind of the ignition line; \code{F19\_front.csv} now holds
+        these values. Against them, the stretched-grid run (\code{f19\_3d\_sz}) gives 75, 125 and 189~m
+        (errors $+4$, $+15$, $-3$~m; RMSE about 9~m; 191.5~m reached at 122~s) and FDS at 0.5~m on 24 cores
+        64, 111 and 166~m (191.5~m at 139~s). To do: update the table and text of Section~\ref{sec:validation} and
+        of this section, and rerun \code{firefront.py} and \code{compare\_perimeters.py} with the new file. The isochron
+        map has only these three fronts, so the third FDS-suite perimeter (labeled 138~s) is the 12:58:01 isochron:
+        \code{F19\_perimeters.csv} now labels it 121~s. The record's interval distances add up to 201~m at 121~s
+        instead of 191.5~m, an uncertainty of about 10~m in the measured head position.
 \end{enumerate}
 
 \appendix

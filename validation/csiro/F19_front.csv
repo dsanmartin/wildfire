@@ -1,6 +1,14 @@
-# CSIRO grassland fire F19: head-fire position (FDS validation suite, Case_F19_exp.csv, https://github.com/firemodels/exp/tree/master/CSIRO_Grassland_Fires)
-# t [s], x [m]: x from the downwind edge of the ignition line (x = 0), t from the start of ignition
+# CSIRO grassland fire F19 (1986 Annaburroo experiments): head-fire position from the original CSIRO record
+# source: Gould, Cruz & Sullivan (2023), 1986 Annaburroo Experimental Grassland Fire Data, v3, CSIRO Data Collection,
+#         https://doi.org/10.25919/ycd3-w209 (CC BY 4.0); file Burn_Period_Data.csv, FireID F19 (columns TimeSinceIgn, CumDist.m)
+# isochrons at 12:56:56, 12:57:26 and 12:58:01 (ignition 12:56:00); see annaburroo_1986/F19_Fire_Isochrones.jpg
+# t [s] since ignition, x [m] head-fire distance downwind of the ignition line
+# The FDS validation suite (F19_front_fds_suite.csv) lists 80, 120 and 200 m at 56, 86 and 138 s, read from a figure;
+# its third time (138 s) does not match the CSIRO record (121 s).
+# CumDist is the distance from the ignition line; the interval distances of the same record (IncDist: 71, 45.5,
+# 84.5 m, from which its rates of spread are computed) add up to 201 m at 121 s, so the head position carries an
+# uncertainty of about 10 m depending on the path it is measured along (the head changed bearing: 280, 240, 255 deg).
 t,x
-56.0,80.0
-86.0,120.0
-138.0,200.0
+56.0,71.0
+86.0,110.0
+121.0,191.5

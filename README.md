@@ -88,21 +88,31 @@ single or double precision, CUDA graphs and restart. Details in the [documentati
 
 No parameter was tuned to the measurements; fuel, kinetics and burner are those of the FDS validation cases.
 
-**F19** (200 m × 200 m plot, 3D, stretched vertical grid, head-fire position):
+**F19** (200 m × 200 m plot, 3D, stretched vertical grid, head-fire position at the times of the CSIRO
+isochrons, and time to reach the last measured position):
 
-| | 56 s | 86 s | 138 s | wall clock (140 s) |
-|---|---|---|---|---|
-| measured | 80 m | 120 m | 200 m | |
-| this model, RTX 4090 | 75 m | 125 m | 200 m | 1.5 h |
-| FDS 0.5 m, 24 CPU cores (same workstation) | 64 m | 111 m | 189 m (200 m at 146 s) | 10.5 h |
+| | 56 s | 86 s | 121 s | 191.5 m at | wall clock (140 s) |
+|---|---|---|---|---|---|
+| measured (CSIRO record) | 71 m | 110 m | 191.5 m | 121 s | |
+| this model, RTX 4090 | 75 m | 125 m | 189 m | 122 s | 1.5 h |
+| FDS 0.5 m, 24 CPU cores (same workstation) | 64 m | 111 m | 166 m | 139 s | 10.5 h |
+
+Measured values from the original CSIRO record of the 1986 Annaburroo experiments
+([validation/csiro/annaburroo_1986](./validation/csiro/annaburroo_1986/), https://doi.org/10.25919/ycd3-w209). The
+FDS validation suite lists 80, 120 and 200 m at 56, 86 and 138 s, read from a figure; its third time does not
+match the CSIRO isochron (12:58:01, 121 s after ignition). The head definitions differ: the model uses the most
+downwind point where half of the fuel column is gone, FDS the location of the maximum temperature near the
+ground.
 
 **C064** (100 m × 100 m plot, head-fire position): the model reaches the end of the plot at 79 s (measured
 100 s, FDS 93 s); it is ahead while the line is lit and spreads about 15% faster than measured afterwards. On
 the stretched grid the 120 s run took 35 min on the GPU, against 55 min for FDS at 0.5 m on 36 CPU cores of the
 same workstation.
 
-Open issues: the fire does not spread sideways beyond the ignition line (missing flank spread). See the
-limitations and next steps in the documentation.
+Open issues: the fire does not spread sideways beyond the ignition line (missing flank spread). The F19
+validation in the documentation (`docs/wildfire_model.tex`) still uses the FDS-suite measurements (third front at
+138 s instead of 121 s) and must be revised against the CSIRO record (next steps, item 3). See the limitations and
+next steps in the documentation.
 
 ## Examples
 
