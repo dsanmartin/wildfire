@@ -128,7 +128,9 @@ class GraphRunner:
     def _capture(self):
         cuda = not self.emulate
         sync = torch.cuda.synchronize if cuda else (lambda: None)
-        saved = {k: t.clone() for k, t in self._state().items()}
+        # Copy of the state to restore after the warm-ups, kept on the host on a GPU: on a large grid a device
+        # copy takes GiBs that the graphs need (20.5 M cells: the capture ran out of the 24 GB of an RTX 4090)
+        saved = {k: (t.detach().to('cpu', copy=True) if cuda else t.clone()) for k, t in self._state().items()}
         # 1. Allocate every persistent buffer with one direct pass, and find hidden host
         #    synchronizations (sync debug mode raises at the offending line)
         usable = []
@@ -165,13 +167,19 @@ class GraphRunner:
         if not cuda:
             return
         # 3. Capture each part separately; stop at the first failure (the CUDA context may be
-        #    unreliable for further captures) and run the remaining parts without graphs
+        #    unreliable for further captures) and run the remaining parts without graphs.
+        #    All graphs share one memory pool: they never run concurrently, and everything one passes to
+        #    another lives in tensors that stay referenced (persistent buffers, model attributes), which the
+        #    allocator does not reuse, so only their temporaries overlap. Separate pools would each keep their
+        #    own temporaries (one per radiation group, predict, pcg, finalize).
+        torch.cuda.empty_cache()                                 # cached blocks of the warm-ups
+        pool = torch.cuda.graph_pool_handle()
         for name in self.capture_order:
             if name not in usable:
                 continue
             try:
                 g = torch.cuda.CUDAGraph()
-                with torch.cuda.graph(g):
+                with torch.cuda.graph(g, pool=pool):
                     self.functions[name]()
                 torch.cuda.synchronize()
                 self.graphs[name] = g
