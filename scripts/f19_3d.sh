@@ -10,6 +10,7 @@
 #   bash scripts/f19_3d.sh h05_smoke  # stretched grid with 0.5 m horizontal cells, as FDS (below)
 #   bash scripts/f19_3d.sh h05_full
 #   bash scripts/f19_3d.sh sponge_test  # four sponge-zone variants at 1.25 m, 70 s, in parallel (below)
+#   bash scripts/f19_3d.sh vgrid_test   # three vertical-grid / domain-top variants at 1.25 m, 70 s (below)
 #
 # Grid: x -60..260 m, y -180..180 m, z 0..20 m; 256 x 288 x 160 cells of 1.25 x 1.25 x 0.125 m (11.8 M cells,
 # about 4 cells across the 0.49 m fuel bed). Grass plot x = 0-200 m, y = -100..100 m as in FDS; periodic in x
@@ -53,6 +54,13 @@
 # Result: the four variants are the same (head 96-98 m at 70 s, CFL peaks within a few percent): the sponge zone is
 # not the limit. The largest term is |w|/dz = 25-42 1/s in the plume 3-5 m above the ground (w 6-9 m/s in cells of
 # 0.24-0.33 m) and in downdrafts of 11-18 m/s at x = 180-190 m, some at the 20 m top.
+# Vertical-grid test (f19_vg_*), against f19_sp_base (57 rows growing by 4%, top at 20 m): fast (49 rows growing by
+# 8.5% from 0.13 m, 4 rows in the bed as before; 0.21 m at 1 m, 0.30 m at 2 m, 0.5 m from 4.5 m up), tall (the base
+# grid with the top at 40 m: 97 rows, the same nodes below 20 m), fast_tall (the fast grid to 40 m: 89 rows). The
+# fast grid should lower |w|/dz in the plume by about a third (a larger step at 0.5 m); the head-fire positions show
+# whether the coarser flame region changes the fire, and tall whether the 20 m top does.
+# Result (70 s): fast lowers the largest |w|/dz from 25-41 to 17-25 1/s with the same fire (head 98.8 vs 97.5 m,
+# 1.74 vs 1.70 m/s); a 40 m top makes the fire 6-8% faster (head 105-109 m) and removes the downdrafts at the top.
 # Compare with: python src/firefront.py data/output/f19_3d_sponge data/output/f19_3d --obs data/input/f19_front_fds.csv
 set -e
 cd "$(dirname "$0")/.."
@@ -139,6 +147,13 @@ sed -i.bak 's/^sponge_end = .*/sponge_end = -10\nsponge_time = 2/' "$dir/f19_sp_
 sed -i.bak 's/^x_max = .*/x_max = 320/; s/^Nx = .*/Nx = 305/' "$dir/f19_sp_long.ini"
 rm -f "$dir"/f19_sp_*.ini.bak
 echo "                          f19_sp_base.ini, f19_sp_tau3.ini, f19_sp_wide.ini, f19_sp_long.ini"
+FAST="z_ratio = 1.085
+z_dz_max = 0.5"
+write_ini f19_vg_fast 70 14000 200 0 49 "$FAST" "fill = exact"
+write_ini f19_vg_tall 70 14000 200 0 97 "$SZ" "fill = exact"
+write_ini f19_vg_fast_tall 70 14000 200 0 89 "$FAST" "fill = exact"
+sed -i.bak 's/^z_max = .*/z_max = 40/' "$dir/f19_vg_tall.ini" "$dir/f19_vg_fast_tall.ini" && rm -f "$dir"/f19_vg_*.ini.bak
+echo "                          f19_vg_fast.ini, f19_vg_tall.ini, f19_vg_fast_tall.ini"
 
 case "$mode" in
     write) ;;
@@ -166,8 +181,13 @@ case "$mode" in
             nohup python -u src/main.py "$dir/f19_sp_$v.ini" -n f19_sp_$v --device cuda --dtype float32 > logs/f19_sp_$v.out 2>&1 &
         done
         echo "started the four sponge variants; follow with: grep 'CFL peaks' logs/f19_sp_base.out | tail -3" ;;
+    vgrid_test)
+        for v in fast tall fast_tall; do
+            nohup python -u src/main.py "$dir/f19_vg_$v.ini" -n f19_vg_$v --device cuda --dtype float32 > logs/f19_vg_$v.out 2>&1 &
+        done
+        echo "started the three vertical-grid variants (reference: f19_sp_base); follow with: tail -f logs/f19_vg_fast.out" ;;
     h05_full)
         nohup python -u src/main.py "$dir/f19_3d_h05.ini" -n f19_3d_h05 --device cuda --dtype float32 > logs/f19_3d_h05.out 2>&1 &
         echo "started; follow with: tail -f logs/f19_3d_h05.out" ;;
-    *) echo "usage: bash scripts/f19_3d.sh [write|smoke|full|sz_smoke|sz_full|ux_full|h05_smoke|h05_full|sponge_test]"; exit 1 ;;
+    *) echo "usage: bash scripts/f19_3d.sh [write|smoke|full|sz_smoke|sz_full|ux_full|h05_smoke|h05_full|sponge_test|vgrid_test]"; exit 1 ;;
 esac
