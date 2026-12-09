@@ -207,11 +207,13 @@ def run(cfg, verbose=True, restart=False):
     start = last = time.perf_counter()
     with torch.no_grad():
         while t_now < t_end - 1e-9 * out_dt:
-            dt = model.stable_dt(y, dt_max) if cfg.cfl > 0 else dt_max
-            dt = min(dt, next_out - t_now, t_end - t_now)
+            # dt_stable: the step the stability limits allow; the last step before an output is shortened to land
+            # on it, which is not a limit of the flow, so the log reports dt_stable (min/max since the last output)
+            dt_stable = model.stable_dt(y, dt_max) if cfg.cfl > 0 else dt_max
+            dt = min(dt_stable, next_out - t_now, t_end - t_now)
             model.set_dt(dt)
             model.set_time(t_now)
-            dt_min_seen, dt_max_seen = min(dt_min_seen, dt), max(dt_max_seen, dt)
+            dt_min_seen, dt_max_seen = min(dt_min_seen, dt_stable), max(dt_max_seen, dt_stable)
             if runner is None and use_graph and n_here == 3:     # capture after a few direct steps
                 runner = make_runner(model, y, p, say)
             if runner is not None:
@@ -231,7 +233,7 @@ def run(cfg, verbose=True, restart=False):
                 cfl, T_min, T_max, Y_min, Y_max = model.diagnostics(y)     # also synchronises the device
                 now = time.perf_counter()
                 say(f"Time step: {n:6d}, Simulation time: {t_now:.4f} s",
-                    f"CFL: {cfl:.6f}, dt: {dt:.3e} s" + (f" (since last output: min {dt_min_seen:.3e}, max {dt_max_seen:.3e})"
+                    f"CFL: {cfl * dt_stable / dt:.6f}, dt: {dt_stable:.3e} s" + (f" (since last output: min {dt_min_seen:.3e}, max {dt_max_seen:.3e})"
                                                         if cfg.cfl > 0 else ""),
                     f"Gas temperature: Min = {T_min:.2f} K, Max {T_max:.2f} K",
                     f"Fuel: Min = {Y_min:.2f}, Max {Y_max:.2f}",
