@@ -9,6 +9,7 @@
 #   bash scripts/f19_3d.sh ux_full  # uniform grid, exact fuel load: the reference for sz_full
 #   bash scripts/f19_3d.sh h05_smoke  # stretched grid with 0.5 m horizontal cells, as FDS (below)
 #   bash scripts/f19_3d.sh h05_full
+#   bash scripts/f19_3d.sh sponge_test  # four sponge-zone variants at 1.25 m, 70 s, in parallel (below)
 #
 # Grid: x -60..260 m, y -180..180 m, z 0..20 m; 256 x 288 x 160 cells of 1.25 x 1.25 x 0.125 m (11.8 M cells,
 # about 4 cells across the 0.49 m fuel bed). Grass plot x = 0-200 m, y = -100..100 m as in FDS; periodic in x
@@ -43,6 +44,15 @@
 # cells, about 16 GiB of GPU memory in float32 (20.5 M cells took 12.6 GiB with CUDA graphs). Full fields every
 # 40 s (about 1.5 GB each), restart checkpoints every 10 s. About 1 s per step on the RTX 4090: 10-17 h for 180 s. The filter width is grid-based, so it
 # shrinks with the cells ((0.5 x 0.5 x dz)^(1/3) = 0.32 m at the ground instead of 0.59 m), as in FDS.
+# Sponge test (f19_sp_*): at 0.5 m the time step (1.9 ms on average instead of 5 ms) is limited by the flow near the
+# downwind end of the domain (x = 200-260 m), where the plume is drawn into the sponge zone and contracts as it is
+# cooled (up to 30 m/s horizontally and 28 m/s vertically, 1-3 m above the ground). Four variants of the stretched
+# 1.25 m case, 70 s each: base (zone x = -60..-20 m, relaxation time 1 s); tau3 (relaxation time 3 s); wide (zone
+# -60..-10 m, 2 s); long (domain extended downwind to x = 320 m, base zone). The log line 'CFL peaks' gives where and
+# how large |u|/dx, |v|/dy and |w|/dz are; the head-fire positions must stay those of base (the inflow must stay clean).
+# Result: the four variants are the same (head 96-98 m at 70 s, CFL peaks within a few percent): the sponge zone is
+# not the limit. The largest term is |w|/dz = 25-42 1/s in the plume 3-5 m above the ground (w 6-9 m/s in cells of
+# 0.24-0.33 m) and in downdrafts of 11-18 m/s at x = 180-190 m, some at the 20 m top.
 # Compare with: python src/firefront.py data/output/f19_3d_sponge data/output/f19_3d --obs data/input/f19_front_fds.csv
 set -e
 cd "$(dirname "$0")/.."
@@ -121,6 +131,14 @@ for name in f19_3d_h05_smoke f19_3d_h05; do    # 0.5 m horizontal cells, same do
 done
 echo "parameter files in $dir: f19_3d_sponge_smoke.ini, f19_3d_sponge.ini, f19_3d_sz_smoke.ini, f19_3d_sz.ini, f19_3d_ux.ini,"
 echo "                          f19_3d_h05_smoke.ini, f19_3d_h05.ini"
+for v in base tau3 wide long; do                   # sponge test: 1.25 m stretched, 70 s, no full snapshots
+    write_ini f19_sp_$v 70 14000 200 0 57 "$SZ" "fill = exact"
+done
+sed -i.bak 's/^sponge_end = .*/sponge_end = -20\nsponge_time = 3/' "$dir/f19_sp_tau3.ini"
+sed -i.bak 's/^sponge_end = .*/sponge_end = -10\nsponge_time = 2/' "$dir/f19_sp_wide.ini"
+sed -i.bak 's/^x_max = .*/x_max = 320/; s/^Nx = .*/Nx = 305/' "$dir/f19_sp_long.ini"
+rm -f "$dir"/f19_sp_*.ini.bak
+echo "                          f19_sp_base.ini, f19_sp_tau3.ini, f19_sp_wide.ini, f19_sp_long.ini"
 
 case "$mode" in
     write) ;;
@@ -143,8 +161,13 @@ case "$mode" in
         python -u src/main.py "$dir/f19_3d_h05_smoke.ini" -n f19_3d_h05_smoke --device cuda --dtype float32 2>&1 | tee logs/f19_3d_h05_smoke.out
         echo
         echo "check: GPU memory peak (24 GB card), mean step time, dt, 'CUDA graphs: captured ...'" ;;
+    sponge_test)
+        for v in base tau3 wide long; do
+            nohup python -u src/main.py "$dir/f19_sp_$v.ini" -n f19_sp_$v --device cuda --dtype float32 > logs/f19_sp_$v.out 2>&1 &
+        done
+        echo "started the four sponge variants; follow with: grep 'CFL peaks' logs/f19_sp_base.out | tail -3" ;;
     h05_full)
         nohup python -u src/main.py "$dir/f19_3d_h05.ini" -n f19_3d_h05 --device cuda --dtype float32 > logs/f19_3d_h05.out 2>&1 &
         echo "started; follow with: tail -f logs/f19_3d_h05.out" ;;
-    *) echo "usage: bash scripts/f19_3d.sh [write|smoke|full|sz_smoke|sz_full|ux_full|h05_smoke|h05_full]"; exit 1 ;;
+    *) echo "usage: bash scripts/f19_3d.sh [write|smoke|full|sz_smoke|sz_full|ux_full|h05_smoke|h05_full|sponge_test]"; exit 1 ;;
 esac

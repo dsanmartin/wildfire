@@ -279,6 +279,10 @@ def run(cfg, verbose=True, restart=False):
                     x_head, burnt = model.head_fire(y)
                     say(f"Head fire: x = {x_head:.1f} m, burnt {'area' if nd == 3 else 'length'} of the ground row "
                         f"{burnt:.4g} {'m^2' if nd == 3 else 'm'}")
+                if cfg.cfl > 0:                                   # where the CFL rate peaks, per direction
+                    say("CFL peaks [1/s]: " + "; ".join(
+                        f"|u_{name}|/d{name} {rate:.0f} at ({', '.join(f'{c:.1f}' for c in xyz)}) m, u_{name} = {u:+.1f} m/s"
+                        for name, rate, xyz, u in model.cfl_hotspots(y)))
                 if model.struct is not None:                      # burning structures, one line per building
                     sd = model.structure_diagnostics(y)
                     rec.structures.append(sd)

@@ -73,6 +73,8 @@ class Model:
             self.dz_row = to(dz_row).reshape(col)
             self.dz_min = float(hf.min())
         self.Zm = to(grid['Zm'])
+        # Node coordinates along each tensor axis (z, [y,] x), for locating diagnostics
+        self._axes = [np.asarray(grid['z'])] + ([np.asarray(grid['y'])[:-1]] if nd == 3 else []) + [np.asarray(grid['x'])[:-1]]
         self.shape = tuple(self.Zm.shape)
         # Distance to the wall for the turbulence damping (the original uses the height above z_min)
         self.wall_distance = self.Zm if cfg.legacy else to(np.clip(grid['Zm'] - grid['ground'], 0.0, None))
@@ -1351,6 +1353,21 @@ class Model:
         if self.stretched:
             return s + float((y[nd - 1].abs() / self.dz_row).max())
         return s + float(y[nd - 1].abs().max()) / self.h[-1]
+
+    def cfl_hotspots(self, y):
+        """Where the terms of the CFL rate peak (host synchronization: call at outputs). Returns, per direction
+        (x, [y,] z): (rate in 1/s, the node coordinates (x, [y,] z) in m, the velocity component in m/s)."""
+        nd = self.nd
+        out = []
+        names = ['x', 'y', 'z'] if nd == 3 else ['x', 'z']
+        for j in range(nd):
+            h = self.dz_row if (j == nd - 1 and self.stretched) else self.h[j]
+            rate = y[j].abs() / h
+            k = int(rate.argmax())
+            idx = np.unravel_index(k, rate.shape)                 # tensor order (z, [y,] x)
+            coords = [float(self._axes[a][i]) for a, i in enumerate(idx)][::-1]     # (x, [y,] z)
+            out.append((names[j], float(rate.view(-1)[k]), coords, float(y[j].view(-1)[k])))
+        return out
 
     def diagnostics(self, y):
         nd = self.nd
