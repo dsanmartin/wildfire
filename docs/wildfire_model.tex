@@ -316,7 +316,10 @@ $\Delta=(\Delta x\Delta z)^{1/2}$ (2D), $(\Delta x\Delta y\Delta z)^{1/3}$ (3D),
 (\code{filter\_width}); on a stretched grid (Section~\ref{sec:grid}) $\Delta z$ is the local spacing of
 each row, so the grid-based width, and the mixing time $\tau_\text{mix}=\sqrt{2\Delta/g}$ that follows
 from it, grow with height. With the grid-based width the mixing length shrinks under refinement and
-the results do not converge; tests on the F19 case showed a fixed width removes this.
+the results do not converge: in 3D F19 the head at 121~s fell from 188~m at $\Delta x=1.25$~m to 110~m at
+0.5~m, and in 2D the fire slowed from the start (Section~\ref{sec:f19-resolution}). A fixed width of 0.59~m
+(the grid-based width at the ground of the 1.25~m grid) removes most of this and is used in the current
+F19 setup; it stays an input value, not the default, until C064 confirms it (Section~\ref{sec:defaults}).
 \begin{align}
   \tau_{\text{sgs},i} &= -\frac{2}{\rho}\big(\nabla\mu_\text{t}\cdot S_{i\cdot} + \mu_\text{t}\,\nabla\cdot S_{i\cdot}\big),\\
   q_\text{sgs}(\phi) &= -\frac{1}{\mathrm{Pr}\,\rho}\big(\nabla\mu_\text{t}\cdot\nabla\phi + \mu_\text{t}\nabla^2\phi\big),
@@ -962,37 +965,85 @@ information and a copy of the code.
 %======================================================================
 \section{Validation: CSIRO grassland fires F19 and C064}\label{sec:validation}
 %======================================================================
-The measured head-fire positions and perimeters of the CSIRO grassland fires F19 and C064 used by the FDS
-validation suite are in \code{validation/csiro/}; \code{scripts/f19\_3d.sh} and \code{scripts/c064\_3d.sh}
+The measured head-fire positions and perimeters of the CSIRO grassland fires F19 and C064 are in
+\code{validation/csiro/}; \code{scripts/f19\_3d.sh} and \code{scripts/c064\_3d.sh}
 run the cases and \code{scripts/compare\_perimeters.py} compares a run with the measured perimeters. Both
 use the same model settings, and nothing was tuned.
 
-\subsection{F19}
+\subsection{F19}\label{sec:f19}
 The setup copies \code{Case\_F19.fds}: fuel
 (Section~\ref{sec:fds-fuel}), FDS Arrhenius kinetics and fuel heat capacity, burner lit at 1.56~m\,s$^{-1}$, wind
 4.9~m\,s$^{-1}$ at 2~m with $L=-500$~m, ambient 34~$^\circ$C; with $H_\text{C}=13.1$~MJ\,kg$^{-1}$, $\kappa_\text{g}=0.1$~m$^{-1}$, a
-sponge zone, a $320\times360$~m periodic domain (the plot covers 56\% of the width) and
-$1.25\times1.25\times0.125$~m cells (11.9~M), in single precision with angle increment 4.
+sponge zone, a $320\times360\times20$~m periodic domain (the plot covers 56\% of the width), in single precision
+with angle increment 4. The current setup (\code{scripts/f19\_3d.sh v2\_full}, \code{v2\_h05\_full}) adds the exact
+fuel load (\code{fill = exact}), a stretched vertical grid of 49 rows (0.13~m at the ground growing by 8.5\% per
+row to at most 0.5~m, reached at 4.5~m) and a fixed filter width of 0.59~m, and runs to 180~s as FDS. It was run
+with $1.25\times1.25$~m horizontal cells (3.6~M cells) and with $0.5\times0.5$~m cells (22.6~M), the FDS resolution.
 
-\paragraph{Head-fire position} ($x$ at the measurement times, and when the head reaches the end of the plot).
+\paragraph{Measurements.} The head-fire positions are those of the original CSIRO record (Gould, Cruz \&
+Sullivan 2023, doi:10.25919/ycd3-w209; \code{validation/csiro/annaburroo\_1986/}): 71, 110 and 191.5~m downwind of
+the ignition line at 56, 86 and 121~s, from the isochrons mapped at 12:56:56, 12:57:26 and 12:58:01 (ignition at
+12:56:00). The interval distances of the record add up to 201~m at 121~s instead of 191.5~m, an uncertainty of
+about 10~m. The perimeters come from the FDS validation suite, which labels the third one 138~s; the isochron
+map has only these three fronts, so it is the 12:58:01 isochron, and \code{F19\_perimeters.csv} labels it 121~s.
+Earlier versions of this document compared against the suite's head positions (80, 120 and 200~m at 56, 86 and
+138~s, \code{F19\_front\_fds\_suite.csv}), which place the last front 17~s too late.
+
+\paragraph{Head-fire position} ($x$ at the measurement times, and when the head reaches 191.5~m).
 \begin{center}
-\small
-\begin{tabular}{lccccc}
+\small\setlength{\tabcolsep}{4.5pt}
+\begin{tabular}{lcccccc}
 \toprule
-Run & 56~s & 86~s & 138~s & 200~m at & wall-clock time \\
+Run & 56~s & 86~s & 121~s & 191.5~m at & RMSE & wall clock, 180~s \\
 \midrule
-measured & 80~m & 120~m & 200~m & 138~s & \\
-this model (RTX 4090) & 76~m & 125~m & 200~m & 126~s & 3.5~h for 140~s \\
-FDS, 0.5~m (24 cores) & 64~m & 111~m & 189~m & 146~s & 13.5~h for 180~s \\
-FDS, 0.5~m (80 cores) & 66~m & 113~m & 187~m & 149~s & 2.8~h for 180~s \\
-FDS, 0.25~m (80 cores) & 59~m & 97~m & 159~m & 172~s & 50.5~h for 180~s \\
+measured (CSIRO) & 71~m & 110~m & 191.5~m & 121~s & & \\
+this model, 1.25~m (RTX 4090) & 67.5~m & 121~m & 187.5~m & 123~s & 7.2~m & 0.64~h \\
+this model, 0.5~m (RTX 4090) & 71~m & 115.5~m & 173~m & 134~s & 11.1~m & 17.0~h \\
+FDS, 0.5~m (24 cores) & 64~m & 111~m & 166~m & 140~s & 15.1~m & 13.5~h \\
+FDS, 0.5~m (80 cores) & 67~m & 112~m & 161~m & 144~s & 17.7~m & 2.8~h \\
+FDS, 0.25~m (80 cores) & 59~m & 97~m & 137~m & 167~s & 33.1~m & 50.5~h \\
 \bottomrule
 \end{tabular}
 \end{center}
-The model is within 5~m of the measured positions (RMSE 3.6~m). The head definitions differ: the model uses
-the most downwind point where half of the fuel column is gone, FDS the location of the maximum temperature
-below 1~m. On the same machine the GPU model ran about three times faster than FDS on 24 cores
-(Appendix~\ref{app:cost}).
+At 56 and 86~s both resolutions of this model and FDS at 0.5~m are within 12~m of the record, about its
+uncertainty. At 121~s the 1.25~m run is 4~m short, the 0.5~m run 18.5~m, FDS at 0.5~m 25.5--30.5~m and FDS at
+0.25~m 54.5~m. The head definitions differ: the model uses the most downwind point near $y=0$ where half of the
+fuel column is gone, FDS the location of the maximum temperature below 1~m. Measured spread: 1.27, 1.30 and
+2.33~m\,s$^{-1}$ over 0--56, 56--86 and 86--121~s; the model at 1.25~m: 1.21, 1.79 and 1.89~m\,s$^{-1}$.
+
+\paragraph{Resolution and filter width.}\label{sec:f19-resolution} With the grid-based filter width
+(Section~\ref{sec:turbulence}), the 0.5~m run was much slower than the 1.25~m one: 52.5, 79 and 110~m at 56, 86 and
+121~s, and only 170~m at 180~s. 2D F19 runs at $\Delta x=1.25$, 0.5 and 0.25~m (\code{scripts/resolution\_2d.sh},
+130~s) separated the causes:
+\begin{itemize}
+  \item With the grid-based width the head slows with refinement from the start (56~s: 94, 66 and 47~m).
+  \item With the grid-based width and a fixed mixing time it still does (30~s: 35, 25 and 16~m): the early
+        dependence comes from the subgrid turbulence, not from the combustion time.
+  \item With a fixed width of 0.59~m the three resolutions agree for the first 50~s (about 40~m at 30~s), but
+        the large fire later slows on the finer grids (150~m at 75, 85 and 102~s). Compared at the same head
+        position, the finer grids resolve a stronger indraft ahead of the head and a plume that stands up: with
+        the head at 100~m the flame centroid is 13, 5 and 1.5~m ahead of the head, and the wind 0--10~m ahead at
+        1~m height is 7.9, 4.8 and 2.1~m\,s$^{-1}$ (ambient 4.1). In 2D the plume cannot entrain air from the
+        sides, which exaggerates this.
+\end{itemize}
+In 3D, with the fixed width, the two resolutions agree within 6~m up to 90~s; the 0.5~m head then slows and
+reaches 191.5~m 11~s later. At 1.25~m the fixed width changes the fire little (within 5~m of the grid-based
+width). The measured flame (angle about 45$^\circ$, height 2.5--3~m, depth 6.5--10.5~m;
+\code{Burn\_Period\_Data.csv}) would show which resolution has the realistic flame; it is not yet compared.
+
+\paragraph{Vertical grid, domain top and sponge zone.} At 1.25~m and 70~s (\code{scripts/f19\_3d.sh vgrid\_test},
+\code{sponge\_test}):
+\begin{itemize}
+  \item The 49-row grid (8.5\% growth) lowers the largest vertical CFL rate $|w|/\Delta z$, which sets the time
+        step at 0.5~m, from 25--41 to 17--25~s$^{-1}$, with the same fire as the earlier 57-row grid (4\%
+        growth): head at 98.8 against 97.5~m. At 0.5~m it shortened F19 from 26.4 to 17.0~h (mean step 1.9 to
+        2.6~ms, 14\% fewer cells).
+  \item A 40~m top instead of the 20~m of the FDS case makes the fire 6--8\% faster (head at 105--109~m) and
+        removes downdrafts at the top. It does not fit in the GPU memory at 0.5~m, so both resolutions keep the
+        20~m top of FDS.
+  \item The sponge zone does not limit the step: four variants (relaxation time 1 or 3~s, 40 or 60~m wide, or
+        40~m further from the plot) gave the same fire and the same CFL peaks.
+\end{itemize}
 
 \paragraph{How the spread rate came down.} Each step changed the head-fire spread rate:
 \begin{itemize}
@@ -1000,19 +1051,20 @@ below 1~m. On the same machine the GPU model ran about three times faster than F
   \item 2D, FDS Arrhenius kinetics: 2.65~m\,s$^{-1}$, and with the FDS fuel heat capacity 2.26~m\,s$^{-1}$;
   \item 3D with linear pyrolysis, 240~m-wide domain and plane-mean forcing: about 2.8~m\,s$^{-1}$;
   \item 3D with the FDS kinetics and heat capacity, sponge zone and 360~m-wide domain: 1.6~m\,s$^{-1}$
-        while the line is lit, 1.9~m\,s$^{-1}$ near the end of the plot (measured: 1.43, 1.33 and
-        1.54~m\,s$^{-1}$ over 0--56, 56--86 and 86--138~s).
+        while the line is lit, 1.9~m\,s$^{-1}$ near the end of the plot (measured: 1.27, 1.30 and
+        2.33~m\,s$^{-1}$ over 0--56, 56--86 and 86--121~s).
 \end{itemize}
 
-\paragraph{Shape.} At 86~s the burnt area matches the measured perimeter closely. At 56~s the model's head is
-a sharp V while the measured one is already rounded, and the model's flanks do not spread sideways: the
-measured fire widened from the 174~m ignition line to about 186, 194 and 205~m at 56, 86 and 138~s, the model's
-stays at the line.
+\paragraph{Shape.} Near the axis the burnt area follows the measured perimeters at 56 and 86~s at both
+resolutions; at 121~s it is behind the measured head, more so at 0.5~m. The flanks do not spread sideways:
+the measured fire widened from the 174~m ignition line to about 186, 194 and 205~m at 56, 86 and 121~s, the
+model's stays at the line ($y=\pm87$~m) at both resolutions.
 
-\paragraph{Remarks.} The run used the burner before its power was scaled to the strip area
+\paragraph{Earlier runs.} The runs below used the FDS-suite measurements of their time; their measured rows are
+now those of the CSIRO record. The first 3D run used the burner before its power was scaled to the strip area
 (Section~\ref{sec:ignition}), so its ignition released 14\% more heat than in FDS.
 
-\paragraph{Stretched vertical grid.} F19 was repeated with the corrected burner and the exact fuel load
+\paragraph{Stretched vertical grid (first version).} F19 was repeated with the corrected burner and the exact fuel load
 (\code{fill = exact}) on the uniform grid (161 rows) and on a stretched grid (Section~\ref{sec:grid}: 57 rows,
 0.13~m at the ground growing by 4\% per row to at most 0.5~m; \code{scripts/f19\_3d.sh ux\_full},
 \code{sz\_full}):
@@ -1020,20 +1072,21 @@ stays at the line.
 \small\setlength{\tabcolsep}{4.5pt}
 \begin{tabular}{lccccccc}
 \toprule
-Grid & 56~s & 86~s & 138~s & half-width at 138~s & burnt area & steps & wall clock \\
+Grid & 56~s & 86~s & 121~s & half-width at 121~s & burnt area & steps & wall clock \\
 \midrule
-measured & 80~m & 120~m & 200~m & 102~m & & & \\
-uniform, 11.9~M cells & 74~m & 123~m & 200~m & 86~m & 32\,791~m$^2$ & 37\,018 & 4.3~h \\
-stretched, 4.2~M cells & 75~m & 125~m & 200~m & 86~m & 32\,503~m$^2$ & 28\,000 & 1.5~h \\
+measured & 71~m & 110~m & 191.5~m & 102~m & & & \\
+uniform, 11.9~M cells & 74~m & 123~m & 189~m & 86~m & 32\,791~m$^2$ & 37\,018 & 4.3~h \\
+stretched, 4.2~M cells & 75~m & 125~m & 189~m & 86~m & 32\,503~m$^2$ & 28\,000 & 1.5~h \\
 \bottomrule
 \end{tabular}
 \end{center}
 The head positions differ by at most 2.5~m (two cells), the half-widths are equal and the burnt areas differ
-by 0.9\%; both reach 200~m before 138~s (RMSE 3.7 and 4.1~m). The stretched run used 2.8 times fewer cells
+by 0.9\%. The stretched run used 2.8 times fewer cells
 and, with coarser cells in the plume, held the largest step of 5~ms throughout (largest CFL number 0.34),
 against 3.8~ms on average on the uniform grid. The two ran together on the same GPU for the 1.5~h of the
 stretched run, so their times are not clean: alone, the uniform run took 3.5~h (343~ms per step), and the
-stretched grid is 2.4--3 times faster, with 3.6 instead of 9.4~GiB of GPU memory.
+stretched grid is 2.4--3 times faster, with 3.6 instead of 9.4~GiB of GPU memory. Run alone to 180~s
+with the current code, the stretched case took 0.83~h (83~ms per step).
 
 \subsection{C064}
 The setup copies \code{Case\_C064.fds}: a $100\times100$~m plot of shorter grass (bed height 0.21~m, bulk
@@ -1232,16 +1285,15 @@ Policy for changing a default:
 \section{Known limitations and open issues}\label{sec:limitations}
 %======================================================================
 \begin{itemize}
-  \item \textbf{Validation: two cases, one grid each.} With the FDS fuel, kinetics and burner, a sponge zone and
-        a wide enough domain, the 3D model places the F19 head within 5~m of the measurements without tuning;
-        in C064, with the exact fuel load, it is 9--21~m ahead at 27--53~s (FDS: 3--11~m) and about 15\% faster
-        than measured afterwards, reaching the end of the plot at 79~s instead of 100~s
-        (Section~\ref{sec:validation}). Open: the flanks do not spread sideways in either case (the burnt
-        area stays at the ignition line); the head is too pointed while the F19 line is lit; only the
-        vertical grid has been varied (uniform and stretched give the same F19 fire), not the horizontal
-        spacing. \textbf{To revise:} the F19 measurements used here (80, 120, 200~m at 56, 86, 138~s) are the
-        FDS-suite values read from a figure; the original CSIRO record gives 71, 110, 191.5~m at 56, 86,
-        121~s (next steps, item~3), so the ``within 5~m'' statement and the RMSE of 3.6~m must be recomputed.
+  \item \textbf{Validation: two cases.} With the FDS fuel, kinetics and burner, a sponge zone, a wide enough
+        domain and a fixed filter width, the 3D model places the F19 head within 12~m of the CSIRO record at
+        56 and 86~s at 1.25 and 0.5~m; at 121~s it is 4~m short at 1.25~m and 18.5~m short at 0.5~m (FDS at
+        0.5~m: 25.5--30.5~m), against a measurement uncertainty of about 10~m (Section~\ref{sec:f19}). In C064,
+        with the exact fuel load and the grid-based filter width, it is 9--21~m ahead at 27--53~s (FDS: 3--11~m)
+        and reaches the end of the plot at 79~s instead of 100~s. Open: the flanks do not spread sideways in
+        either case (the burnt area stays at the ignition line); with the grid-based filter width the fire
+        slows strongly under horizontal refinement, and with the fixed width the large fire still slows on the
+        finer grid (resolved plume and indraft); C064 has not been run with the fixed width.
   \item \textbf{Periodic horizontal boundaries.} There are no open boundaries. With the plane-mean
         forcing and a fire large compared with the domain, the forcing over-drives the wind: in the first 3D
         run the near-ground inflow rose 20--25\% above the profile while the head grew, fire-disturbed air
@@ -1250,13 +1302,15 @@ Policy for changing a default:
         forcing from the fire region and returns ambient air at the inflow; the domain stays periodic, so
         the width must leave room between the images of the fire (\code{scripts/f19\_3d.sh}: 360~m for a
         200~m plot).
-  \item \textbf{Cost.} The 3D F19 run (11.9~M cells of $1.25\times1.25\times0.125$~m, 140~s) took 3.5~h on an RTX
-        4090 in single precision (an earlier double-precision run took 14~h). The uniform vertical grid, fine
-        enough for the 0.49~m fuel bed up to the 20~m top, sets both the cell count and, through the vertical
-        CFL limit, a time step of about 4~ms; for C064 (0.1~m vertical cells) FDS on the CPU was faster than this model
+  \item \textbf{Cost.} The current 3D F19 runs (180~s, single precision, RTX 4090) took 0.64~h at 1.25~m and
+        17.0~h at 0.5~m, against 13.5~h for FDS at 0.5~m on 24 cores of the same machine. At equal horizontal
+        resolution this model is slower than FDS despite a 12 times lower cost per cell and step: its thin
+        vertical cells, needed for the fuel bed on the grid, mean 2.5 times more cells and, through the
+        vertical CFL limit in the plume, 6.6 times more steps (Appendix~\ref{app:cost}). The first 3D run, on
+        the uniform vertical grid (11.9~M cells, 140~s), took 3.5~h (an earlier double-precision run 14~h); for C064 (0.1~m vertical cells) FDS on the CPU was faster than this model
         on the uniform grid, and slower than it on the stretched grid (Appendix~\ref{app:cost}). Single precision and the radiation angle increment are used in 3D; the
         stretched vertical grid (Section~\ref{sec:grid}) gives the same fire in 3D 2.4--3 times faster
-        (F19 in 1.5~h, C064 in 35~min; Section~\ref{sec:validation}); \code{scripts/profile\_parts.py} measures the cost of each part
+        (C064 in 35~min; Section~\ref{sec:validation}); \code{scripts/profile\_parts.py} measures the cost of each part
         of a step.
   \item \textbf{Mass budget.} Exact to round-off except for the mass changed by the temperature bounds:
         negligible in 2D, a few tenths of a percent of the outflow in 3D (up to 4\% during ignition) with
@@ -1288,19 +1342,11 @@ Policy for changing a default:
         so the walls stay about 400~K colder than in FDS and heat their neighbors less. Options: a finer
         horizontal grid near the houses, a shorter mixing time for the structure fuel, or releasing it in a
         thinner layer along the wall; first, the energy balance of a burning wall.
-  \item \textbf{Revise the F19 validation against the CSIRO record.} The measured head positions in
-        Section~\ref{sec:validation} (80, 120 and 200~m at 56, 86 and 138~s) come from the FDS validation suite
-        (\code{validation/csiro/F19\_front\_fds\_suite.csv}), which read them from a figure. The original CSIRO
-        isochron map and photographs (\code{validation/csiro/annaburroo\_1986/}; Gould, Cruz \& Sullivan 2023,
-        doi:10.25919/ycd3-w209) time the fronts at 12:56:56, 12:57:26 and 12:58:01, i.e.\ 56, 86 and 121~s after
-        ignition, with the head 71, 110 and 191.5~m downwind of the ignition line; \code{F19\_front.csv} now holds
-        these values. Against them, the stretched-grid run (\code{f19\_3d\_sz}) gives 75, 125 and 189~m
-        (errors $+4$, $+15$, $-3$~m; RMSE about 9~m; 191.5~m reached at 122~s) and FDS at 0.5~m on 24 cores
-        64, 111 and 166~m (191.5~m at 139~s). To do: update the table and text of Section~\ref{sec:validation} and
-        of this section, and rerun \code{firefront.py} and \code{compare\_perimeters.py} with the new file. The isochron
-        map has only these three fronts, so the third FDS-suite perimeter (labeled 138~s) is the 12:58:01 isochron:
-        \code{F19\_perimeters.csv} now labels it 121~s. The record's interval distances add up to 201~m at 121~s
-        instead of 191.5~m, an uncertainty of about 10~m in the measured head position.
+  \item \textbf{C064 with the current setup.} Rerun C064 with the fixed filter width and a faster-growing
+        vertical grid; if it confirms F19, make the fixed width the default (Section~\ref{sec:defaults}).
+  \item \textbf{Flame geometry.} Compare the model's flame angle, height and depth with the CSIRO
+        measurements of F19 (45$^\circ$, 2.5--3~m, 6.5--10.5~m) at 1.25 and 0.5~m, an independent check of the
+        resolved plume.
 \end{enumerate}
 
 \appendix
@@ -1577,7 +1623,7 @@ of computing cost:
 \end{itemize}
 
 \begin{center}
-\small
+\small\setlength{\tabcolsep}{4pt}
 \begin{tabular}{llrlrr}
 \toprule
 Run & Hardware & Cells & Cell size & Steps (sim.\ time) & Wall clock \\
@@ -1587,6 +1633,8 @@ FDS 6.11 & horus CPU, 24 ranks & 9.22~M & 0.5~m & 10\,647 (180~s) & 13.5~h \\
 FDS 6.8 & cluster, 80 cores & 9.22~M & 0.5~m & 10\,261 (180~s) & 2.8~h \\
 FDS 6.8 & cluster, 80 cores & 73.7~M & 0.25~m & 22\,317 (180~s) & 50.5~h \\
 this model & horus GPU, float32 & 11.87~M & $1.25^2\times0.125$~m & 36\,467 (140~s) & 3.5~h \\
+this model, now & horus GPU, float32 & 3.61~M & $1.25^2$, 49 rows & 36\,173 (180~s) & 0.64~h \\
+this model, now & horus GPU, float32 & 22.6~M & $0.5^2$, 49 rows & 70\,037 (180~s) & 17.0~h \\
 \bottomrule
 \end{tabular}
 \end{center}
@@ -1600,7 +1648,9 @@ Run & ns per cell-step & steps per sim.\ second & wall clock, 140~s \\
 FDS, horus CPU (24 or 36 ranks) & 491--494 & 59 & 10.5~h \\
 FDS, 80 EPYC cores, 0.5~m & 107 & 57 & 2.2~h \\
 FDS, 80 EPYC cores, 0.25~m & 111 & 124 & 39~h \\
-this model, RTX 4090 & 29 & 260 & 3.5~h \\
+this model, RTX 4090, uniform grid & 29 & 260 & 3.5~h \\
+this model, now, 1.25~m & 18 & 201 & 0.50~h \\
+this model, now, 0.5~m & 39 & 389 & 13.2~h \\
 \bottomrule
 \end{tabular}
 \end{center}
@@ -1612,7 +1662,11 @@ vertical CFL condition to about 3.8~ms, while the 0.5~m cubic cells of FDS, whic
 Lagrangian particles, allow about 17~ms. The time to solution is therefore three times shorter than FDS on
 the same machine and 1.6 times longer than FDS on 80 cluster cores. The stretched vertical grid
 (Section~\ref{sec:grid}: fine near the ground, coarse above the fuel bed) reduces both the cell count and the
-number of steps.
+number of steps: with the current setup the 1.25~m run takes 0.64~h for 180~s, 21 times less than FDS at
+0.5~m on the same machine. At the FDS resolution of 0.5~m, however, it takes 17.0~h against 13.5~h: per cell
+and step it is still 12 times cheaper (39 against 491~ns), but it uses 2.5 times more cells (22.6 against
+9.22~M) and 6.6 times more steps (389 against 59 per simulated second), because the vertical cells of
+0.13--0.5~m in the plume limit the step to 2.6~ms on average.
 
 \paragraph{C064.} The same comparison for C064 (120~s):
 \begin{center}

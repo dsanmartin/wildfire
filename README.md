@@ -88,31 +88,34 @@ single or double precision, CUDA graphs and restart. Details in the [documentati
 
 No parameter was tuned to the measurements; fuel, kinetics and burner are those of the FDS validation cases.
 
-**F19** (200 m × 200 m plot, 3D, stretched vertical grid, head-fire position at the times of the CSIRO
-isochrons, and time to reach the last measured position):
+**F19** (200 m × 200 m plot, 3D, stretched vertical grid with 49 rows, fixed filter width 0.59 m; head-fire
+position at the times of the CSIRO isochrons, time to reach the last measured position, and wall clock for the
+180 s of the FDS case on the same workstation):
 
-| | 56 s | 86 s | 121 s | 191.5 m at | wall clock (140 s) |
+| | 56 s | 86 s | 121 s | 191.5 m at | wall clock |
 |---|---|---|---|---|---|
 | measured (CSIRO record) | 71 m | 110 m | 191.5 m | 121 s | |
-| this model, RTX 4090 | 75 m | 125 m | 189 m | 122 s | 1.5 h |
-| FDS 0.5 m, 24 CPU cores (same workstation) | 64 m | 111 m | 166 m | 139 s | 10.5 h |
+| this model, 1.25 m cells, RTX 4090 | 67.5 m | 121 m | 187.5 m | 123 s | 0.64 h |
+| this model, 0.5 m cells, RTX 4090 | 71 m | 115.5 m | 173 m | 134 s | 17.0 h |
+| FDS, 0.5 m cells, 24 CPU cores | 64 m | 111 m | 166 m | 140 s | 13.5 h |
 
 Measured values from the original CSIRO record of the 1986 Annaburroo experiments
-([validation/csiro/annaburroo_1986](./validation/csiro/annaburroo_1986/), https://doi.org/10.25919/ycd3-w209). The
-FDS validation suite lists 80, 120 and 200 m at 56, 86 and 138 s, read from a figure; its third time does not
-match the CSIRO isochron (12:58:01, 121 s after ignition). The head definitions differ: the model uses the most
-downwind point where half of the fuel column is gone, FDS the location of the maximum temperature near the
-ground.
+([validation/csiro/annaburroo_1986](./validation/csiro/annaburroo_1986/), https://doi.org/10.25919/ycd3-w209),
+with an uncertainty of about 10 m. The FDS validation suite lists 80, 120 and 200 m at 56, 86 and 138 s, read
+from a figure; its third time does not match the CSIRO isochron (12:58:01, 121 s after ignition). The head
+definitions differ: the model uses the most downwind point where half of the fuel column is gone, FDS the
+location of the maximum temperature near the ground. At the same 0.5 m horizontal resolution this model is
+slower than FDS: each cell and step costs 12 times less on the GPU, but the thin vertical cells needed for the
+fuel bed mean 2.5 times more cells and 6.6 times more time steps.
 
 **C064** (100 m × 100 m plot, head-fire position): the model reaches the end of the plot at 79 s (measured
 100 s, FDS 93 s); it is ahead while the line is lit and spreads about 15% faster than measured afterwards. On
 the stretched grid the 120 s run took 35 min on the GPU, against 55 min for FDS at 0.5 m on 36 CPU cores of the
 same workstation.
 
-Open issues: the fire does not spread sideways beyond the ignition line (missing flank spread). The F19
-validation in the documentation (`docs/wildfire_model.tex`) still uses the FDS-suite measurements (third front at
-138 s instead of 121 s) and must be revised against the CSIRO record (next steps, item 3). See the limitations and
-next steps in the documentation.
+Open issues: the fire does not spread sideways beyond the ignition line (missing flank spread), and at 0.5 m
+the large fire slows somewhat compared with 1.25 m. C064 has not yet been rerun with the fixed filter width.
+See the limitations and next steps in the documentation (`docs/wildfire_model.tex`).
 
 ## Examples
 
@@ -141,7 +144,7 @@ animations). The scripts write their own parameter files to `data/input/` and th
 
 ```bash
 bash scripts/f19_3d.sh smoke          # 3 s check of the 3D F19 case (GPU)
-bash scripts/f19_3d.sh sz_full        # full F19 run on the stretched grid (about 1.5 h on an RTX 4090)
+bash scripts/f19_3d.sh v2_full        # full F19 run, current setup (about 40 min on an RTX 4090)
 bash scripts/houses_2d.sh             # burning structures in 2D
 python src/visualize.py data/output/NAME --field T HRR      # snapshots and animations
 python src/firefront.py data/output/NAME --obs validation/csiro/F19_front.csv
