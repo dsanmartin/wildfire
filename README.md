@@ -17,28 +17,28 @@ grassland fires F19 and C064 and compared with FDS.
 **Gas phase (low Mach number).** The thermodynamic pressure is constant, so density and temperature are tied by
 the gas law, and mass conservation becomes a constraint on the divergence of the velocity:
 
-$$
+```math
 \rho = \frac{\rho_\infty T_\infty}{T},\qquad
 \nabla\cdot\mathbf{u} = \frac{\dot q}{\rho c_\text{p} T} + \frac{\dot m'''}{\rho},
-$$
+```
 
-$$
+```math
 \frac{\partial\rho}{\partial t} + \nabla\cdot(\rho\mathbf{u}) = \dot m''',
-$$
+```
 
-$$
+```math
 \frac{\partial\mathbf{u}}{\partial t} + (\mathbf{u}\cdot\nabla)\mathbf{u}
   = -\frac{1}{\rho}\nabla p + \nu\nabla^2\mathbf{u} + \frac{\nu}{3}\nabla(\nabla\cdot\mathbf{u})
   + \frac{\rho-\rho_\infty}{\rho}\,\mathbf{g} - \tfrac12 C_\text{d}\,\alpha_\text{s}\sigma_\text{s}Y\,|\mathbf{u}|\,\mathbf{u}
   - \boldsymbol{\tau}_\text{sgs} + \mathbf{f},
-$$
+```
 
 with the net heating of the gas (conduction, radiation absorbed minus emitted, combustion, heat given to the
 fuel)
 
-$$
+```math
 \dot q = \nabla\cdot(\kappa\nabla T) + \kappa_\text{g}\,(G - 4\sigma T^4) + \dot\omega_\text{F} H_\text{C} - Q_\text{conv}
-$$
+```
 
 and $\dot m'''$ the gas added by pyrolysis, the ignition burner and burning structures. The density is
 transported conservatively and $T$ follows from it, which conserves mass exactly and mixes hot and cold gas at
@@ -46,25 +46,25 @@ the mass-weighted temperature.
 
 **Fuel gas and oxygen, mixing-limited combustion:**
 
-$$
+```math
 \frac{\partial(\rho Y_\text{F})}{\partial t} + \nabla\cdot(\rho\mathbf{u}Y_\text{F}) = \nabla\cdot(\rho\mathcal{D}_\text{eff}\nabla Y_\text{F}) + \dot m''' - \dot\omega_\text{F},\qquad
 \frac{\partial(\rho Y_{\mathrm{O_2}})}{\partial t} + \nabla\cdot(\rho\mathbf{u}Y_{\mathrm{O_2}}) = \nabla\cdot(\rho\mathcal{D}_\text{eff}\nabla Y_{\mathrm{O_2}}) - s\,\dot\omega_\text{F},
-$$
+```
 
-$$
+```math
 \dot\omega_\text{F} = \frac{\rho\,\min(Y_\text{F},\,Y_{\mathrm{O_2}}/s)}{\tau_\text{mix}},\qquad \tau_\text{mix}=\sqrt{2\Delta/|g|}.
-$$
+```
 
 **Solid fuel** (fraction left $Y$, temperature $T_\text{s}$, moisture $W$; surface per volume $a=\alpha_\text{s}\sigma_\text{s}Y$):
 
-$$
+```math
 \rho_\text{b}\,(Y c_\text{s} + W c_\text{w})\,\frac{dT_\text{s}}{dt} = Q_\text{conv} + Q_\text{rad} - \dot m''' H_\text{pyr},\qquad
 Q_\text{conv} = h\,a\,(T - T_\text{s}),\qquad Q_\text{rad} = \frac{a}{4}\,(G - 4\sigma T_\text{s}^4),
-$$
+```
 
-$$
+```math
 \rho_\text{b}\frac{dY}{dt} = -\dot m''',
-$$
+```
 
 with the pyrolysis rate $\dot m'''$ either linear in the heat received between two temperatures (default, after
 Mell et al. 2007) or Arrhenius, $\dot m''' = \rho_\text{b}\,A\,e^{-T_\text{act}/T_\text{s}}\,Y$ (the FDS kinetics,
@@ -119,10 +119,8 @@ See the limitations and next steps in the documentation (`docs/wildfire_model.te
 
 ## Examples
 
-### F19 in 3D (temperature at 1 m height; white: half of the fuel burned)
-![F19 3D plan view](./examples/simulations/3D/f19_3d_plan.gif)
-
-![F19 3D side view](./examples/simulations/3D/f19_3d_side.gif)
+### F19 in 3D (0.5 m cells; gas temperature, measured perimeters in cyan)
+![F19 3D](./examples/simulations/3D/f19_3d.gif)
 
 ### C064 with four burning houses (3D, temperature at 2 m height)
 The upwind houses ignite within 3 s of FDS; the grass fire passes between them.

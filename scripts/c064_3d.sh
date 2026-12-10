@@ -10,6 +10,9 @@
 #   bash scripts/c064_3d.sh ux_full  # uniform grid, exact fuel load: the reference for sz_full
 #   bash scripts/c064_3d.sh st_smoke # stretched grid with the four burning houses of the FDS structures case
 #   bash scripts/c064_3d.sh st_full
+#   bash scripts/c064_3d.sh v2_full      # current F19 setup at 1 m: fixed filter width 0.59 m and 0.46 m (below)
+#   bash scripts/c064_3d.sh v2_h05_smoke # the same with 0.5 m horizontal cells (FDS resolution): 3 s check
+#   bash scripts/c064_3d.sh v2_h05_full
 #
 # Case (Case_C064.fds): ambient 32 C, wind 4.6 m/s at 2 m (L = -500 m, z_0 = 0.03 m); grass plot x = 0-100 m,
 # y = -50..50 m, bed height 0.21 m, bulk density 1.33 kg/m3 (packing ratio 1.33 / 500), surface-to-volume
@@ -32,6 +35,12 @@
 # 89 mm insulation, ramp 0-2-8-100-120 s, bulk density 150 kg/m3). Side view through houses 3 and 4 (y = 17.5 m),
 # plan view at z = 2 m, as the FDS slices. Compare: python scripts/compare_structures.py data/output/c064_3d_st
 # --fds path/to/Case_C064_structures_cat_devc.csv
+# Current setup (c064_3d_v2*), as F19 (scripts/f19_3d.sh v2): exact fuel load, 52 rows growing by 8.5% per row
+# from 0.094 m at the ground (3 nodes in the 0.21 m bed, as before) to at most 0.5 m (0.18 m at 1 m, 0.26 m at
+# 2 m, 0.5 m above 5 m), and a fixed filter width. c064_3d_v2 uses the 0.59 m of F19 (one value for both cases,
+# the candidate default); c064_3d_v2_fw46 uses 0.46 m, the grid-based width at the ground of this grid, as 0.59 m
+# is for the F19 grid (tests whether the width should follow the grid of the case). 1 m: 200 x 180 x 51 =
+# 1.84 M cells; 0.5 m (c064_3d_v2_h05, 0.59 m width): 400 x 360 x 51 = 7.3 M cells, checkpoints every 10 s.
 # Measured: head at 15, 42 and 100 m at 27, 53 and 100 s (validation/csiro/C064_front.csv).
 # Compare: python src/firefront.py data/output/c064_3d --obs validation/csiro/C064_front.csv
 #          python scripts/compare_perimeters.py data/output/c064_3d --case C064
@@ -130,7 +139,20 @@ for name in c064_3d_st_smoke c064_3d_st; do
     sed -i.bak 's/^y_slice = .*/y_slice = 17.5/; s/^z_slice = .*/z_slice = 2/; s/^full_interval = \(.*\)/full_interval = \1\ncheckpoint_every = 10/' "$dir/$name.ini" && rm -f "$dir/$name.ini.bak"
     echo "$HOUSES" >> "$dir/$name.ini"
 done
-echo "parameter files in $dir: c064_3d_smoke.ini, c064_3d.ini, c064_3d_sz_smoke.ini, c064_3d_sz.ini, c064_3d_ux.ini, c064_3d_st_smoke.ini, c064_3d_st.ini"
+V2="z_ratio = 1.085
+z_dz_max = 0.5"
+write_ini c064_3d_v2 120 24000 200 20 52 "$V2" "fill = exact"
+write_ini c064_3d_v2_fw46 120 24000 200 20 52 "$V2" "fill = exact"
+write_ini c064_3d_v2_h05_smoke 3 600 100 0 52 "$V2" "fill = exact"
+write_ini c064_3d_v2_h05 120 24000 200 20 52 "$V2" "fill = exact"
+for name in c064_3d_v2_h05_smoke c064_3d_v2_h05; do
+    sed -i.bak -e 's/^Nx = .*/Nx = 401/; s/^Ny = .*/Ny = 361/' \
+        -e 's/^full_interval = \(.*\)/full_interval = \1\ncheckpoint_every = 10/' "$dir/$name.ini" && rm -f "$dir/$name.ini.bak"
+done
+for name in c064_3d_v2 c064_3d_v2_h05_smoke c064_3d_v2_h05; do printf '[turbulence]\nfilter_width = 0.59\n' >> "$dir/$name.ini"; done
+printf '[turbulence]\nfilter_width = 0.46\n' >> "$dir/c064_3d_v2_fw46.ini"
+echo "parameter files in $dir: c064_3d_smoke.ini, c064_3d.ini, c064_3d_sz_smoke.ini, c064_3d_sz.ini, c064_3d_ux.ini, c064_3d_st_smoke.ini, c064_3d_st.ini,"
+echo "                          c064_3d_v2.ini, c064_3d_v2_fw46.ini, c064_3d_v2_h05_smoke.ini, c064_3d_v2_h05.ini"
 
 case "$mode" in
     write) ;;
@@ -154,5 +176,17 @@ case "$mode" in
     st_full)
         nohup python -u src/main.py "$dir/c064_3d_st.ini" -n c064_3d_st --device cuda --dtype float32 > logs/c064_3d_st.out 2>&1 &
         echo "started; follow with: tail -f logs/c064_3d_st.out" ;;
-    *) echo "usage: bash scripts/c064_3d.sh [write|smoke|full|sz_smoke|sz_full|ux_full|st_smoke|st_full]"; exit 1 ;;
+    v2_full)
+        for name in c064_3d_v2 c064_3d_v2_fw46; do
+            nohup python -u src/main.py "$dir/$name.ini" -n $name --device cuda --dtype float32 > logs/$name.out 2>&1 &
+        done
+        echo "started c064_3d_v2 and c064_3d_v2_fw46; follow with: tail -f logs/c064_3d_v2.out" ;;
+    v2_h05_smoke)
+        python -u src/main.py "$dir/c064_3d_v2_h05_smoke.ini" -n c064_3d_v2_h05_smoke --device cuda --dtype float32 2>&1 | tee logs/c064_3d_v2_h05_smoke.out
+        echo
+        echo "check: 'CUDA graphs: captured ...', GPU memory peak, mean step time, dt and 'CFL peaks'" ;;
+    v2_h05_full)
+        nohup python -u src/main.py "$dir/c064_3d_v2_h05.ini" -n c064_3d_v2_h05 --device cuda --dtype float32 > logs/c064_3d_v2_h05.out 2>&1 &
+        echo "started; follow with: tail -f logs/c064_3d_v2_h05.out" ;;
+    *) echo "usage: bash scripts/c064_3d.sh [write|smoke|full|sz_smoke|sz_full|ux_full|st_smoke|st_full|v2_full|v2_h05_smoke|v2_h05_full]"; exit 1 ;;
 esac

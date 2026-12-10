@@ -2,15 +2,13 @@
 
 ## Current model (`src/`)
 
-### CSIRO grassland fire F19, 3D (stretched vertical grid, 140 s)
+### CSIRO grassland fire F19, 3D (current setup, 0.5 m horizontal cells)
 
-Plan view, gas temperature at 1 m height (white: half of the fuel burned):
+Top: gas temperature at about 1 m height, the burnt area (white: half of the fuel burned) and the measured
+perimeters at 56, 86 and 121 s (cyan). Bottom: side view that follows the head fire, with the wind
+(`scripts/make_readme_gif.py`):
 
-![F19 3D plan](./simulations/3D/f19_3d_plan.gif)
-
-Side view through the center of the fire:
-
-![F19 3D side](./simulations/3D/f19_3d_side.gif)
+![F19 3D](./simulations/3D/f19_3d.gif)
 
 ### C064 with four burning houses, 3D (FDS structures case, 120 s)
 
