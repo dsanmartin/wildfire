@@ -11,6 +11,9 @@
 #   bash scripts/f19_3d.sh h05_full
 #   bash scripts/f19_3d.sh sponge_test  # four sponge-zone variants at 1.25 m, 70 s, in parallel (below)
 #   bash scripts/f19_3d.sh vgrid_test   # three vertical-grid / domain-top variants at 1.25 m, 70 s (below)
+#   bash scripts/f19_3d.sh v2_full       # current setup at 1.25 m, 180 s (below; about 0.6 h)
+#   bash scripts/f19_3d.sh v2_h05_smoke  # the same with 0.5 m horizontal cells: 3 s check
+#   bash scripts/f19_3d.sh v2_h05_full   # 180 s (about 15-18 h)
 #
 # Grid: x -60..260 m, y -180..180 m, z 0..20 m; 256 x 288 x 160 cells of 1.25 x 1.25 x 0.125 m (11.8 M cells,
 # about 4 cells across the 0.49 m fuel bed). Grass plot x = 0-200 m, y = -100..100 m as in FDS; periodic in x
@@ -61,6 +64,15 @@
 # whether the coarser flame region changes the fire, and tall whether the 20 m top does.
 # Result (70 s): fast lowers the largest |w|/dz from 25-41 to 17-25 1/s with the same fire (head 98.8 vs 97.5 m,
 # 1.74 vs 1.70 m/s); a 40 m top makes the fire 6-8% faster (head 105-109 m) and removes the downdrafts at the top.
+# Current setup (f19_3d_v2, f19_3d_v2_h05), from the tests above: the fast vertical grid (49 rows growing by 8.5%),
+# a fixed filter width of 0.59 m ([turbulence] filter_width; with the grid-based width the head slows strongly
+# under horizontal refinement, scripts/resolution_2d.sh), the 20 m top of the FDS case (a 40 m top would make the
+# fire 6-8% faster, but does not fit in the GPU at 0.5 m), exact fuel load, 180 s. 1.25 m: 256 x 288 x 49 = 3.6 M
+# cells; 0.5 m: 640 x 720 x 49 = 22.6 M cells (about 14 GiB), full fields every 40 s, checkpoints every 10 s.
+# Result (180 s; CSIRO head 71 / 110 / 191.5 m at 56 / 86 / 121 s): 1.25 m 67.5 / 121.3 / 187.5 m, 191.5 m at
+# 123 s, 0.64 h (64 ms per step, 36,173 steps); 0.5 m 71.0 / 115.5 / 173.0 m, 191.5 m at 134 s, 17.0 h (0.87 s per
+# step, 70,037 steps, mean dt 2.6 ms). The two resolutions agree to about 90 s; FDS at 0.5 m: 64 / 111 / 166 m,
+# 13.5 h on 24 cores. Flanks reach only y = +-87 m (ends of the ignition line) against 93-102 m measured.
 # Compare with: python src/firefront.py data/output/f19_3d_sponge data/output/f19_3d --obs data/input/f19_front_fds.csv
 set -e
 cd "$(dirname "$0")/.."
@@ -154,6 +166,17 @@ write_ini f19_vg_tall 70 14000 200 0 97 "$SZ" "fill = exact"
 write_ini f19_vg_fast_tall 70 14000 200 0 89 "$FAST" "fill = exact"
 sed -i.bak 's/^z_max = .*/z_max = 40/' "$dir/f19_vg_tall.ini" "$dir/f19_vg_fast_tall.ini" && rm -f "$dir"/f19_vg_*.ini.bak
 echo "                          f19_vg_fast.ini, f19_vg_tall.ini, f19_vg_fast_tall.ini"
+write_ini f19_3d_v2 180 36000 200 20 49 "$FAST" "fill = exact"
+write_ini f19_3d_v2_h05_smoke 3 600 100 0 49 "$FAST" "fill = exact"
+write_ini f19_3d_v2_h05 180 36000 200 40 49 "$FAST" "fill = exact"
+for name in f19_3d_v2_h05_smoke f19_3d_v2_h05; do
+    sed -i.bak -e 's/^Nx = .*/Nx = 641/; s/^Ny = .*/Ny = 721/' \
+        -e 's/^full_interval = \(.*\)/full_interval = \1\ncheckpoint_every = 10/' "$dir/$name.ini" && rm -f "$dir/$name.ini.bak"
+done
+for name in f19_3d_v2 f19_3d_v2_h05_smoke f19_3d_v2_h05; do
+    printf '[turbulence]\nfilter_width = 0.59\n' >> "$dir/$name.ini"
+done
+echo "                          f19_3d_v2.ini, f19_3d_v2_h05_smoke.ini, f19_3d_v2_h05.ini"
 
 case "$mode" in
     write) ;;
@@ -181,6 +204,16 @@ case "$mode" in
             nohup python -u src/main.py "$dir/f19_sp_$v.ini" -n f19_sp_$v --device cuda --dtype float32 > logs/f19_sp_$v.out 2>&1 &
         done
         echo "started the four sponge variants; follow with: grep 'CFL peaks' logs/f19_sp_base.out | tail -3" ;;
+    v2_full)
+        nohup python -u src/main.py "$dir/f19_3d_v2.ini" -n f19_3d_v2 --device cuda --dtype float32 > logs/f19_3d_v2.out 2>&1 &
+        echo "started; follow with: tail -f logs/f19_3d_v2.out" ;;
+    v2_h05_smoke)
+        python -u src/main.py "$dir/f19_3d_v2_h05_smoke.ini" -n f19_3d_v2_h05_smoke --device cuda --dtype float32 2>&1 | tee logs/f19_3d_v2_h05_smoke.out
+        echo
+        echo "check: 'CUDA graphs: captured ...', GPU memory peak, mean step time, dt and 'CFL peaks'" ;;
+    v2_h05_full)
+        nohup python -u src/main.py "$dir/f19_3d_v2_h05.ini" -n f19_3d_v2_h05 --device cuda --dtype float32 > logs/f19_3d_v2_h05.out 2>&1 &
+        echo "started; follow with: tail -f logs/f19_3d_v2_h05.out" ;;
     vgrid_test)
         for v in fast tall fast_tall; do
             nohup python -u src/main.py "$dir/f19_vg_$v.ini" -n f19_vg_$v --device cuda --dtype float32 > logs/f19_vg_$v.out 2>&1 &
@@ -189,5 +222,5 @@ case "$mode" in
     h05_full)
         nohup python -u src/main.py "$dir/f19_3d_h05.ini" -n f19_3d_h05 --device cuda --dtype float32 > logs/f19_3d_h05.out 2>&1 &
         echo "started; follow with: tail -f logs/f19_3d_h05.out" ;;
-    *) echo "usage: bash scripts/f19_3d.sh [write|smoke|full|sz_smoke|sz_full|ux_full|h05_smoke|h05_full|sponge_test|vgrid_test]"; exit 1 ;;
+    *) echo "usage: bash scripts/f19_3d.sh [write|smoke|full|sz_smoke|sz_full|ux_full|h05_smoke|h05_full|sponge_test|vgrid_test|v2_full|v2_h05_smoke|v2_h05_full]"; exit 1 ;;
 esac
